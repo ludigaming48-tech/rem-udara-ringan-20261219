@@ -1,0 +1,27 @@
+name: render
+on: [push, workflow_dispatch]
+jobs:
+  seg:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        seg: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 > /dev/null 2>&1 || sudo apt-get install -y libnss3 libgbm1 libasound2
+      - run: npm ci --no-audit --no-fund
+      - name: render segment
+        run: |
+          START=$(( ${{ matrix.seg }} * 191 ))
+          END=$(( START + 190 ))
+          if [ $END -gt 1908 ]; then END=1908; fi
+          echo "frames $START-$END"
+          npx remotion render src/index.ts Video out/seg${{ matrix.seg }}.mp4 --frames=$START-$END --muted --gl=swangle --concurrency=4 --log=error
+          ls -la out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seg${{ matrix.seg }}
+          path: out/seg${{ matrix.seg }}.mp4
